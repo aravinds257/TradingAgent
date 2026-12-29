@@ -31,6 +31,7 @@ class RiskConfig(BaseModel):
     max_position_concentration_pct: float = 25.0
     max_risk_per_trade_pct: float = 1.0
     max_open_positions: int = 12
+    max_agent_drawdown_pct: float = 6.0  # per-agent circuit breaker (blocks new entries only)
 
 
 class GeneralConfig(BaseModel):

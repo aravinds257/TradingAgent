@@ -60,6 +60,7 @@ risk:
   max_position_concentration_pct: 25.0
   max_risk_per_trade_pct: 1.0
   max_open_positions: 20
+  max_agent_drawdown_pct: 15.0   # single agent holds all capital -> same as total limit
 
 dashboard:
   refresh_interval_sec: 5

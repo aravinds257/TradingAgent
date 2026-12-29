@@ -58,6 +58,15 @@ class RiskEngine:
 
         self._roll_day()
 
+        # 0. Exits are ALWAYS allowed — risk limits must never trap us in a losing position
+        account = self.portfolio.accounts.get(order.agent_id)
+        if account and order.quantity > 0:
+            pos = account.positions.get(order.symbol)
+            if pos is not None and pos.side != order.side:
+                logger.info("exit_order_approved", order_id=order.order_id,
+                            agent_id=order.agent_id, symbol=order.symbol)
+                return RiskCheckResult(True)
+
         # 1. Kill switch
         if self._kill_switch:
             return RiskCheckResult(False, "kill_switch_active")
@@ -107,7 +116,7 @@ class RiskEngine:
         if account:
             agent_dd = (account.allocated_capital - account.equity) / \
                         account.allocated_capital * 100
-            if agent_dd > self.config.max_daily_drawdown_pct * 2:
+            if agent_dd > self.config.max_agent_drawdown_pct:
                 logger.warning("agent_circuit_breaker", agent_id=order.agent_id, dd=agent_dd)
                 return RiskCheckResult(False, f"agent_drawdown_{agent_dd:.1f}%")
 

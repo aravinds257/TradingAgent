@@ -76,3 +76,17 @@ def test_daily_kill_switch_resets_on_new_day(setup):
     # Simulate the UTC date rolling over
     risk._current_day = risk._current_day - timedelta(days=1)
     assert risk.check_order(order).approved
+
+
+def test_exit_allowed_even_when_kill_switch_active(setup):
+    """Regression: CLOSE orders were rejected by drawdown limits, trapping losing positions."""
+    from src.core.models import Fill
+
+    pm, risk = setup
+    pm.process_fill(Fill(order_id="o1", agent_id="agent_1", symbol="BTC/USDT",
+                         side=Side.BUY, quantity=0.1, price=65000.0))
+    risk.update_daily_pnl(-3500)  # trip the kill switch
+    entry = Order(agent_id="agent_2", symbol="BTC/USDT", side=Side.BUY, quantity=0.1, price=65000.0)
+    assert not risk.check_order(entry).approved
+    exit_ = Order(agent_id="agent_1", symbol="BTC/USDT", side=Side.SELL, quantity=0.1, price=65000.0)
+    assert risk.check_order(exit_).approved

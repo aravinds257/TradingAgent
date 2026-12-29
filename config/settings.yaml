@@ -101,6 +101,7 @@ risk:
   max_position_concentration_pct: 25.0
   max_risk_per_trade_pct: 1.0
   max_open_positions: 12
+  max_agent_drawdown_pct: 8.0
 
 dashboard:
   refresh_interval_sec: 5
