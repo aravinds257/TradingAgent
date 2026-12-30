@@ -22,14 +22,36 @@ exchange:
 
 data_feed:
   timeframe: 4h             # 4h candles: only timeframe where backtests beat fees (see scripts/compare_strategies.py)
-  warmup_bars: 300           # Needs > 200 bars for the SMA200 regime filter
+  warmup_bars: 500           # EMA200 needs a long history to converge
 
 strategies:
+  # TradingView-style strategies (see scripts/compare_tv_indicators.py for backtests)
+  macd_ema200:               # MACD crosses up below zero while price > EMA200; exit on cross down
+    enabled: true
+    capital_pct: 1.0
+    fast: 12
+    slow: 26
+    signal: 9
+    trend_ema: 200
+    atr_stop_multiplier: 3.0 # protective stop / position sizing
+
+  ut_bot:                    # UT Bot Alerts: ATR trailing stop
+    enabled: false
+    capital_pct: 1.0
+    key: 2.0
+    atr_period: 10
+
+  chandelier_exit:           # Chandelier Exit: highest-high minus 3x ATR trailing stop
+    enabled: false
+    capital_pct: 1.0
+    period: 22
+    multiplier: 3.0
+
   # Primary strategy — regime-filtered Supertrend, long-only, 4h.
   # Legacy strategies below are disabled: all were net negative after fees in live
   # trading and in the 2-year backtest. Re-enable individually if desired.
   supertrend_regime:
-    enabled: true
+    enabled: false
     capital_pct: 1.0
     st_period: 10
     st_multiplier: 3.0

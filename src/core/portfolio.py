@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from datetime import datetime, timezone
 
 import structlog
@@ -247,8 +248,8 @@ class PortfolioManager:
             logger.warning("insufficient_capital", agent_id=signal.agent_id)
             return None
 
-        # Round quantity to reasonable precision
-        quantity = round(quantity, 6)
+        # Floor quantity to 6 decimal places so rounding never exceeds concentration/cash caps
+        quantity = math.floor(quantity * 1e6) / 1e6
 
         return Order(
             agent_id=signal.agent_id, symbol=symbol, side=side,

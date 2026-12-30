@@ -14,7 +14,8 @@ from src.core.portfolio import PortfolioManager
 def test_market_configs_load(market):
     s = market_settings(market)
     assert s.symbols
-    assert s.strategies["supertrend_regime"].enabled
+    enabled = [k for k, v in s.strategies.items() if v.enabled]
+    assert enabled == [{"crypto": "macd_ema200", "us": "ut_bot", "india": "chandelier_exit"}[market]]
     if market != "crypto":
         assert s.exchange.name == "yahoo"
         assert s.data_feed.timeframe == "1d"

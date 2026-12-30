@@ -106,7 +106,7 @@ class RiskEngine:
 
         if snapshot.total_equity > 0 and order_value > 0:
             concentration = order_value / snapshot.total_equity * 100
-            if concentration > self.config.max_position_concentration_pct:
+            if concentration > self.config.max_position_concentration_pct + 1e-4:
                 return RiskCheckResult(
                     False, f"concentration_{concentration:.1f}%_exceeds_{self.config.max_position_concentration_pct}%"
                 )

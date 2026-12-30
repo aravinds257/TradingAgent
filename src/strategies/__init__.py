@@ -8,6 +8,7 @@ from src.strategies.momentum_breakout import MomentumBreakoutAgent
 from src.strategies.pairs_trading import PairsTradingAgent
 from src.strategies.rsi_divergence import RSIDivergenceAgent
 from src.strategies.supertrend_regime import SupertrendRegimeAgent
+from src.strategies.tradingview import ChandelierExitAgent, MACDEma200Agent, UTBotAgent
 
 STRATEGY_REGISTRY: dict[str, type[BaseStrategyAgent]] = {
     "ma_crossover": MACrossoverAgent,
@@ -17,4 +18,7 @@ STRATEGY_REGISTRY: dict[str, type[BaseStrategyAgent]] = {
     "macd_squeeze": MACDSqueezeAgent,
     "pairs_trading": PairsTradingAgent,
     "supertrend_regime": SupertrendRegimeAgent,
+    "ut_bot": UTBotAgent,
+    "chandelier_exit": ChandelierExitAgent,
+    "macd_ema200": MACDEma200Agent,
 }

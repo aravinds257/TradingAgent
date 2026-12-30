@@ -38,9 +38,13 @@ class ExecutionEngine:
             "enableRateLimit": True,
         })
 
-        if self.config.sandbox:
+        if self.config.sandbox and self.config.api_key:
             self._exchange.set_sandbox_mode(True)
             logger.info("exchange_connected", name=self.config.name, mode="sandbox/paper")
+        elif self.config.sandbox:
+            # Paper mode with no API key: orders are simulated locally, so use public
+            # production market data (testnet only keeps ~168 bars of history).
+            logger.info("exchange_connected", name=self.config.name, mode="paper (public data)")
         else:
             logger.info("exchange_connected", name=self.config.name, mode="LIVE")
 
