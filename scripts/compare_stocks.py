@@ -26,6 +26,7 @@ from src.core.config import load_settings  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 MARKETS = {
     "US": (ROOT / "config/markets/us_stocks.yaml", 0.0005),
+    "UK": (ROOT / "config/markets/uk_stocks.yaml", 0.0030),
     "India": (ROOT / "config/markets/india_stocks.yaml", 0.0015),
 }
 cs.PERIODS_PER_YEAR.update({"1d": 252, "1h": 1638})

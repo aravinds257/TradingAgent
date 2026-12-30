@@ -1,0 +1,90 @@
+# UK large-cap stocks (LSE / FTSE 100) — paper trading via Yahoo Finance data.
+# Prices from Yahoo Finance are quoted in pence (GBp) and auto-converted to GBP (£) by YahooMarketData.
+general:
+  market_name: UK Stocks
+  mode: paper
+  initial_capital: 10000.0
+  base_currency: GBP
+  currency_symbol: "£"
+  allow_fractional: true      # Many UK brokers (e.g. Trading 212, IBKR) support fractional shares
+  log_level: INFO
+  data_dir: data
+  db_path: data/uk_stocks.db
+
+# Top 20 LSE / FTSE 100 stocks by market cap (edit freely; Yahoo tickers use the .L suffix)
+symbols:
+  - AZN.L
+  - HSBA.L
+  - SHEL.L
+  - ULVR.L
+  - BATS.L
+  - DGE.L
+  - RIO.L
+  - GSK.L
+  - REL.L
+  - BP.L
+  - LSEG.L
+  - NG.L
+  - GLEN.L
+  - BA.L
+  - BARC.L
+  - LLOY.L
+  - EXPN.L
+  - RR.L
+  - III.L
+  - NWG.L
+
+exchange:
+  name: yahoo                 # Yahoo Finance market data + local paper broker
+  sandbox: true
+  fee_pct: 0.30               # Approx average per side: 0.5% UK stamp duty on buys + spread/commission
+
+data_feed:
+  timeframe: 1d               # Daily bars
+  warmup_bars: 500            # EMA200 needs a long history to converge
+  poll_interval_sec: 900      # Check for new completed bars every 15 min
+
+strategies:
+  # TradingView-style strategies (see scripts/compare_tv_indicators.py for backtests)
+  macd_ema200:               # Lowest-turnover strategy (best survives 0.5% UK stamp duty)
+    enabled: true
+    capital_pct: 1.0
+    fast: 12
+    slow: 26
+    signal: 9
+    trend_ema: 200
+    atr_stop_multiplier: 3.0 # protective stop / position sizing
+
+  ut_bot:                    # UT Bot Alerts: ATR trailing stop
+    enabled: false
+    capital_pct: 1.0
+    key: 2.0
+    atr_period: 10
+
+  chandelier_exit:           # Chandelier Exit: highest-high minus 3x ATR trailing stop
+    enabled: false
+    capital_pct: 1.0
+    period: 22
+    multiplier: 3.0
+
+  supertrend_regime:
+    enabled: false
+    capital_pct: 1.0
+    st_period: 10
+    st_multiplier: 3.0
+    adx_period: 14
+    adx_min: 22
+    sma_period: 200
+    allow_short: false
+
+risk:
+  max_daily_drawdown_pct: 3.0
+  max_total_drawdown_pct: 15.0
+  max_position_concentration_pct: 25.0
+  max_risk_per_trade_pct: 1.0
+  max_open_positions: 20
+  max_agent_drawdown_pct: 15.0   # single agent holds all capital -> same as total limit
+
+dashboard:
+  refresh_interval_sec: 5
+  port: 8501

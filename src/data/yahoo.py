@@ -54,7 +54,16 @@ class YahooMarketData:
             days = min(days, 729)  # Yahoo keeps ~730 days of hourly data
         start = (datetime.now(timezone.utc) - timedelta(days=days)).date()
 
-        df = yf.Ticker(symbol).history(start=start, interval=interval, auto_adjust=True)
+        df = ticker = yf.Ticker(symbol)
+        # London (.L) tickers are quoted in pence (GBp/GBX) on Yahoo Finance; convert to GBP
+        scale = 1.0
+        try:
+            cur = (ticker.fast_info.get("currency") or "").strip()
+            if cur in ("GBp", "GBX"):
+                scale = 0.01
+        except Exception:
+            pass
+        df = ticker.history(start=start, interval=interval, auto_adjust=True)
         if df is None or df.empty:
             return []
 
@@ -69,8 +78,9 @@ class YahooMarketData:
             if pd.isna(r["Close"]):
                 continue
             rows.append([int(ts.tz_convert("UTC").timestamp() * 1000),
-                         float(r["Open"]), float(r["High"]), float(r["Low"]),
-                         float(r["Close"]), float(r.get("Volume", 0) or 0)])
+                         float(r["Open"]) * scale, float(r["High"]) * scale,
+                         float(r["Low"]) * scale, float(r["Close"]) * scale,
+                         float(r.get("Volume", 0) or 0)])
         return rows[-limit:]
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = "1d",
@@ -87,8 +97,12 @@ class YahooMarketData:
         import yfinance as yf
 
         def _last() -> float | None:
-            price = yf.Ticker(symbol).fast_info.get("lastPrice")
-            return float(price) if price else None
+            fi = yf.Ticker(symbol).fast_info
+            price = fi.get("lastPrice")
+            if not price:
+                return None
+            cur = (fi.get("currency") or "").strip()
+            return float(price) * (0.01 if cur in ("GBp", "GBX") else 1.0)
 
         async with self._sem:
             try:

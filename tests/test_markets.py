@@ -15,7 +15,8 @@ def test_market_configs_load(market):
     s = market_settings(market)
     assert s.symbols
     enabled = [k for k, v in s.strategies.items() if v.enabled]
-    assert enabled == [{"crypto": "macd_ema200", "us": "ut_bot", "india": "chandelier_exit"}[market]]
+    assert enabled == [{"crypto": "macd_ema200", "us": "ut_bot", "uk": "macd_ema200",
+                        "india": "chandelier_exit"}[market]]
     if market != "crypto":
         assert s.exchange.name == "yahoo"
         assert s.data_feed.timeframe == "1d"
@@ -105,3 +106,27 @@ async def test_agent_ignores_duplicate_bars():
     await agent.on_bar(mk(t0, 99))                        # stale
     closes = [b["close"] for b in agent._bars["AAPL"]]
     assert closes == [100, 102]
+
+
+def test_uk_converts_pence_to_pounds(monkeypatch):
+    """LSE (.L) tickers are quoted in GBp (pence) on Yahoo Finance and must be scaled to GBP."""
+    import yfinance as yf
+
+    from src.data.yahoo import YahooMarketData
+
+    now = pd.Timestamp.now(tz="UTC").normalize()
+    idx = pd.DatetimeIndex([now - pd.Timedelta(days=2), now - pd.Timedelta(days=1)])
+    df = pd.DataFrame({"Open": [10000.0, 10200.0], "High": [10500.0, 10600.0],
+                       "Low": [9900.0, 10100.0], "Close": [10100.0, 10400.0],
+                       "Volume": [100, 200]}, index=idx)
+
+    class FakeTicker:
+        def __init__(self, sym):
+            self.fast_info = {"currency": "GBp", "lastPrice": 10400.0}
+
+        def history(self, **kwargs):
+            return df
+
+    monkeypatch.setattr(yf, "Ticker", FakeTicker)
+    rows = YahooMarketData._download("AZN.L", "1d", 10)
+    assert [r[4] for r in rows] == [101.0, 104.0]

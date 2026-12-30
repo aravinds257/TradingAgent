@@ -11,6 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 MARKETS: dict[str, Path] = {
     "crypto": PROJECT_ROOT / "config" / "settings.yaml",
     "us": PROJECT_ROOT / "config" / "markets" / "us_stocks.yaml",
+    "uk": PROJECT_ROOT / "config" / "markets" / "uk_stocks.yaml",
     "india": PROJECT_ROOT / "config" / "markets" / "india_stocks.yaml",
 }
 
