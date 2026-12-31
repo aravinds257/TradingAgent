@@ -52,26 +52,32 @@ if st.sidebar.button(f"🗑️ Reset {MKT.name} History & Trades", type="seconda
         st.rerun()
 
 # Market summary: one card per market
-st.markdown("---")
-st.subheader("🌍 Markets")
-from src.core.markets import MARKETS, market_db_path, market_settings  # noqa: E402
+from src.core.markets import MARKETS, SHORT_TERM_MARKETS, market_db_path, market_settings  # noqa: E402
 import sqlite3  # noqa: E402
 
-cols = st.columns(len(MARKETS))
-for col, key in zip(cols, MARKETS):
-    s = market_settings(key)
-    db = market_db_path(key)
-    equity, n_trades = s.general.initial_capital, 0
-    if db.exists():
-        try:
-            conn = sqlite3.connect(str(db))
-            row = conn.execute("SELECT total_equity FROM equity_snapshots ORDER BY id DESC LIMIT 1").fetchone()
-            n_trades = conn.execute("SELECT COUNT(*) FROM trades").fetchone()[0]
-            conn.close()
-            if row:
-                equity = row[0]
-        except sqlite3.Error:
-            pass
-    ret = (equity / s.general.initial_capital - 1) * 100
-    col.metric(f"{s.general.market_name}", f"{s.general.currency_symbol}{equity:,.2f}", f"{ret:+.2f}%")
-    col.caption(f"{len(s.symbols)} symbols · {s.data_feed.timeframe} bars · {n_trades} fills")
+
+def _render_market_cards(title: str, group: dict) -> None:
+    st.markdown("---")
+    st.subheader(title)
+    cols = st.columns(len(group))
+    for col, key in zip(cols, group):
+        s = market_settings(key)
+        db = market_db_path(key)
+        equity, n_trades = s.general.initial_capital, 0
+        if db.exists():
+            try:
+                conn = sqlite3.connect(str(db))
+                row = conn.execute("SELECT total_equity FROM equity_snapshots ORDER BY id DESC LIMIT 1").fetchone()
+                n_trades = conn.execute("SELECT COUNT(*) FROM trades").fetchone()[0]
+                conn.close()
+                if row:
+                    equity = row[0]
+            except sqlite3.Error:
+                pass
+        ret = (equity / s.general.initial_capital - 1) * 100
+        col.metric(f"{s.general.market_name}", f"{s.general.currency_symbol}{equity:,.2f}", f"{ret:+.2f}%")
+        col.caption(f"{len(s.symbols)} symbols · {s.data_feed.timeframe} bars · {n_trades} fills")
+
+
+_render_market_cards("🌍 Markets (Long-Only)", MARKETS)
+_render_market_cards("⚡ Short-Term / Intraday Markets (L/S)", SHORT_TERM_MARKETS)

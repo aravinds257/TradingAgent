@@ -8,7 +8,7 @@ from pathlib import Path
 import streamlit as st
 
 from src.core.config import Settings
-from src.core.markets import MARKETS, market_db_path, market_settings
+from src.core.markets import ALL_MARKETS, market_db_path, market_settings
 
 
 @dataclass
@@ -22,10 +22,10 @@ class MarketContext:
 
 def select_market() -> MarketContext:
     """Render the market picker in the sidebar (persists across pages) and return its context."""
-    labels = {k: market_settings(k).general.market_name for k in MARKETS}
+    labels = {k: market_settings(k).general.market_name for k in ALL_MARKETS}
     if "market" not in st.session_state:
-        st.session_state["market"] = next(iter(MARKETS))
-    key = st.sidebar.selectbox("🌍 Market", list(MARKETS), format_func=labels.get, key="market")
+        st.session_state["market"] = next(iter(ALL_MARKETS))
+    key = st.sidebar.selectbox("🌍 Market", list(ALL_MARKETS), format_func=labels.get, key="market")
     settings = market_settings(key)
     return MarketContext(
         key=key,

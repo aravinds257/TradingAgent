@@ -21,7 +21,7 @@ import time
 PROJECT_ROOT = Path(__file__).parent.resolve()
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.core.markets import MARKETS, market_db_path  # noqa: E402
+from src.core.markets import ALL_MARKETS, MARKETS, market_db_path  # noqa: E402
 
 
 def reset_data(markets: list[str]):
@@ -68,9 +68,14 @@ def main():
         help="Clear all database trades, signals, and equity history before starting.",
     )
     parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Run all markets including short-term/intraday (L/S) engines.",
+    )
+    parser.add_argument(
         "--markets",
         default=",".join(MARKETS),
-        help=f"Comma-separated markets to run (default: {','.join(MARKETS)}).",
+        help=f"Comma-separated markets to run (available: {','.join(ALL_MARKETS)}).",
     )
     parser.add_argument(
         "--port",
@@ -80,10 +85,13 @@ def main():
     )
     args = parser.parse_args()
 
-    markets = [m.strip() for m in args.markets.split(",") if m.strip()]
-    unknown = [m for m in markets if m not in MARKETS]
+    if args.all:
+        markets = list(ALL_MARKETS)
+    else:
+        markets = [m.strip() for m in args.markets.split(",") if m.strip()]
+    unknown = [m for m in markets if m not in ALL_MARKETS]
     if unknown:
-        parser.error(f"Unknown market(s): {unknown}. Choose from {list(MARKETS)}")
+        parser.error(f"Unknown market(s): {unknown}. Choose from {list(ALL_MARKETS)}")
 
     if args.reset:
         reset_data(markets)
@@ -141,9 +149,9 @@ def main():
     try:
         # 1. Start one Trading Engine per market
         for market in markets:
-            print(f"⚙️  Launching Trading Engine [{market}] ({MARKETS[market].name})...")
+            print(f"⚙️  Launching Trading Engine [{market}] ({ALL_MARKETS[market].name})...")
             engines[market] = subprocess.Popen(
-                [python_bin, "-m", "src.main", "--config", str(MARKETS[market])],
+                [python_bin, "-m", "src.main", "--config", str(ALL_MARKETS[market])],
                 cwd=str(PROJECT_ROOT),
                 env=env,
             )
