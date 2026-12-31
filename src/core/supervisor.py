@@ -49,9 +49,10 @@ class Supervisor:
         )
         self.risk_engine = RiskEngine(self.settings.risk, self.portfolio)
         self.agents: dict[str, BaseStrategyAgent] = {}
+        self._agent_timeframes: dict[str, str] = {}
         self._signal_queue: asyncio.Queue[Signal] = asyncio.Queue()
         self._running = False
-        self._last_bar_ts: dict[str, int] = {}  # symbol -> last warmup bar (ms)
+        self._last_bar_ts_by_tf: dict[str, dict[str, int]] = {}  # tf -> {symbol -> last ms}
 
     async def start(self) -> None:
         """Initialize everything and run the main loop."""
@@ -110,6 +111,7 @@ class Supervisor:
                 symbols = list(self.settings.symbols)
 
             agent_id = f"{name}"
+            agent_tf = params_model.timeframe or self.settings.data_feed.timeframe
             agent = agent_cls(
                 agent_id=agent_id,
                 symbols=symbols,
@@ -118,47 +120,53 @@ class Supervisor:
             )
             agent.status = AgentStatus.RUNNING
             self.agents[agent_id] = agent
+            self._agent_timeframes[agent_id] = agent_tf
 
             # Register normalized capital allocation (exact fraction of portfolio)
             normalized_pct = params_model.capital_pct / total_weight
             self.portfolio.register_agent(agent_id, normalized_pct)
             logger.info("agent_created", agent_id=agent_id, strategy=name,
-                        symbols=symbols, capital_pct=round(normalized_pct, 4))
+                        timeframe=agent_tf, symbols=symbols,
+                        capital_pct=round(normalized_pct, 4))
 
     async def _warmup_agents(self) -> None:
-        """Feed historical bars to agents so indicators are primed."""
+        """Feed historical bars to agents grouped by each agent's timeframe."""
         logger.info("warmup_starting", bars=self.settings.data_feed.warmup_bars)
 
-        all_symbols = set()
-        for agent in self.agents.values():
-            all_symbols.update(agent.symbols)
+        tf_symbols: dict[str, set[str]] = {}
+        for agent_id, agent in self.agents.items():
+            tf = self._agent_timeframes[agent_id]
+            tf_symbols.setdefault(tf, set()).update(agent.symbols)
 
-        for symbol in all_symbols:
-            bars = await fetch_warmup_bars(
-                self.execution, symbol,
-                self.settings.data_feed.timeframe,
-                self.settings.data_feed.warmup_bars,
-            )
-            if not bars:
-                continue
+        for tf, symbols in tf_symbols.items():
+            self._last_bar_ts_by_tf.setdefault(tf, {})
+            for symbol in symbols:
+                bars = await fetch_warmup_bars(
+                    self.execution, symbol, tf, self.settings.data_feed.warmup_bars,
+                )
+                if not bars:
+                    continue
 
-            # Feed all but the last bar for history warmup
-            for bar in bars[:-1]:
-                self.portfolio.update_price(bar.symbol, bar.close)
-                for agent in self.agents.values():
-                    if bar.symbol in agent.symbols:
+                tf_agents = [
+                    a for aid, a in self.agents.items()
+                    if self._agent_timeframes[aid] == tf and symbol in a.symbols
+                ]
+
+                # Feed all but the last bar for history warmup
+                for bar in bars[:-1]:
+                    self.portfolio.update_price(bar.symbol, bar.close)
+                    for agent in tf_agents:
                         await agent.on_bar(bar)
 
-            # Drain older historical signals
-            while not self._signal_queue.empty():
-                self._signal_queue.get_nowait()
+                # Drain older historical signals
+                while not self._signal_queue.empty():
+                    self._signal_queue.get_nowait()
 
-            # Now feed the latest closed bar so current setups can trigger
-            latest_bar = bars[-1]
-            self._last_bar_ts[symbol] = int(latest_bar.timestamp.timestamp() * 1000)
-            self.portfolio.update_price(latest_bar.symbol, latest_bar.close)
-            for agent in self.agents.values():
-                if latest_bar.symbol in agent.symbols:
+                # Now feed the latest closed bar so current setups can trigger
+                latest_bar = bars[-1]
+                self._last_bar_ts_by_tf[tf][symbol] = int(latest_bar.timestamp.timestamp() * 1000)
+                self.portfolio.update_price(latest_bar.symbol, latest_bar.close)
+                for agent in tf_agents:
                     await agent.on_bar(latest_bar)
 
         # Record initial snapshot to DB immediately so dashboard has baseline
@@ -185,18 +193,19 @@ class Supervisor:
 
         logger.info("warmup_complete")
 
-    async def _run_data_feed(self) -> None:
-        """Start the live data feed."""
+    async def _run_single_feed(self, tf: str) -> None:
         symbols = list(self.settings.symbols)
-        tf = self.settings.data_feed.timeframe
         poll = self.settings.data_feed.poll_interval_sec
-
         df_cfg = self.settings.data_feed
+        last_ts = self._last_bar_ts_by_tf.get(tf, {})
+
         if self.settings.exchange.name == "yahoo":
+            # Poll every 5 min for intraday bars; daily bars sleep until close + buffer
+            intraday_poll = min(poll, 300) if tf != "1d" else poll
             feed = PollingFeed(
                 self.execution, symbols, tf, self.event_bus,
-                poll_interval=poll,
-                last_timestamps=self._last_bar_ts,
+                poll_interval=intraday_poll,
+                last_timestamps=last_ts,
                 market_tz=df_cfg.market_tz,
                 market_open=df_cfg.market_open,
                 market_close=df_cfg.market_close,
@@ -209,10 +218,16 @@ class Supervisor:
             feed = BinanceWebSocketFeed(symbols, tf, self.event_bus)
             await feed.start()
         except Exception as e:
-            logger.warning("ws_feed_failed, falling back to polling", error=str(e))
+            logger.warning("ws_feed_failed, falling back to polling", timeframe=tf, error=str(e))
             feed = PollingFeed(self.execution, symbols, tf, self.event_bus,
-                               poll_interval=poll, last_timestamps=self._last_bar_ts)
+                               poll_interval=poll, last_timestamps=last_ts)
             await feed.start()
+
+    async def _run_data_feed(self) -> None:
+        """Start one live data feed per distinct timeframe configured across active agents."""
+        timeframes = sorted(set(self._agent_timeframes.values())) or [self.settings.data_feed.timeframe]
+        logger.info("starting_feeds", timeframes=timeframes)
+        await asyncio.gather(*(self._run_single_feed(tf) for tf in timeframes))
 
     async def _process_bars(self) -> None:
         """Consume bar events and dispatch to all agents."""
@@ -239,8 +254,12 @@ class Supervisor:
                                     side=fill.side.value, price=fill.price,
                                     qty=fill.quantity, pnl=pnl)
 
-                for agent in self.agents.values():
-                    if agent.status == AgentStatus.RUNNING and bar.symbol in agent.symbols:
+                for agent_id, agent in self.agents.items():
+                    if agent.status != AgentStatus.RUNNING or bar.symbol not in agent.symbols:
+                        continue
+                    if bar.timeframe is not None and self._agent_timeframes[agent_id] != bar.timeframe:
+                        continue
+                    if True:
                         try:
                             await agent.on_bar(bar)
                         except Exception as e:

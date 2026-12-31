@@ -15,8 +15,9 @@ def test_market_configs_load(market):
     s = market_settings(market)
     assert s.symbols
     enabled = [k for k, v in s.strategies.items() if v.enabled]
-    assert enabled == [{"crypto": "macd_ema200", "us": "ut_bot", "uk": "macd_ema200",
-                        "india": "chandelier_exit"}[market]]
+    long_term = {"crypto": "macd_ema200", "us": "ut_bot", "uk": "macd_ema200",
+                 "india": "chandelier_exit"}[market]
+    assert enabled == [long_term, "ut_bot_adx_ls", "supertrend_fast_ls"]
     if market != "crypto":
         assert s.exchange.name == "yahoo"
         assert s.data_feed.timeframe == "1d"

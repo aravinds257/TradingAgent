@@ -53,6 +53,7 @@ class Bar(BaseModel):
     close: float
     volume: float
     is_closed: bool = True  # False if candle is still forming
+    timeframe: Optional[str] = None
 
 
 # ─── Strategy Signal ─────────────────────────────────────

@@ -25,6 +25,7 @@ async def fetch_warmup_bars(execution: ExecutionEngine, symbol: str,
             timestamp=datetime.fromtimestamp(candle[0] / 1000, tz=timezone.utc),
             open=candle[1], high=candle[2], low=candle[3],
             close=candle[4], volume=candle[5], is_closed=True,
+            timeframe=timeframe,
         ))
     logger.info("warmup_loaded", symbol=symbol, bars=len(bars))
     return bars

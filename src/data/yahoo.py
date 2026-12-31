@@ -20,6 +20,7 @@ logger = structlog.get_logger("yahoo")
 
 # timeframe -> (yfinance interval, bar length, bars per calendar day (approx))
 _INTERVALS: dict[str, tuple[str, timedelta, float]] = {
+    "15m": ("15m", timedelta(minutes=15), 26 * 252 / 365),
     "1d": ("1d", timedelta(days=1), 252 / 365),
     "1h": ("1h", timedelta(hours=1), 6.5 * 252 / 365),
     "1wk": ("1wk", timedelta(weeks=1), 1 / 7),
@@ -63,6 +64,8 @@ class YahooMarketData:
         days = int(limit / per_day * 1.15) + 7
         if interval == "1h":
             days = min(days, 729)  # Yahoo keeps ~730 days of hourly data
+        elif interval == "15m":
+            days = min(days, 59)   # Yahoo keeps ~60 days of 15-minute data
         start = (datetime.now(timezone.utc) - timedelta(days=days)).date()
 
         df = ticker = yf.Ticker(symbol)

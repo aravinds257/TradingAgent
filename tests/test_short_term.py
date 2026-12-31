@@ -60,14 +60,17 @@ async def test_ls_agent_generates_long_short_and_close(name):
     assert SignalDirection.CLOSE in dirs, f"{name} never emitted CLOSE"
 
 
-@pytest.mark.parametrize("cfg", [
-    "config/short_term/crypto_short.yaml",
-    "config/short_term/us_short.yaml",
-    "config/short_term/uk_short.yaml",
-    "config/short_term/india_short.yaml",
+@pytest.mark.parametrize("cfg,expected_tfs", [
+    ("config/settings.yaml", {"4h", "1h", "15m"}),
+    ("config/markets/us_stocks.yaml", {"1d", "1h", "15m"}),
+    ("config/markets/uk_stocks.yaml", {"1d", "1h", "15m"}),
+    ("config/markets/india_stocks.yaml", {"1d", "1h", "15m"}),
 ])
-def test_short_term_configs_load(cfg):
+def test_unified_market_configs_include_all_horizons(cfg, expected_tfs):
     s = load_settings(Path(__file__).resolve().parent.parent / cfg)
-    enabled = [k for k, v in s.strategies.items() if v.enabled]
-    assert len(enabled) == 2
+    enabled = {k: v for k, v in s.strategies.items() if v.enabled}
+    assert len(enabled) == 3
     assert all(k in STRATEGY_REGISTRY for k in enabled)
+    tfs = {v.timeframe or s.data_feed.timeframe for v in enabled.values()}
+    assert tfs == expected_tfs
+    assert sum(v.capital_pct for v in enabled.values()) == pytest.approx(1.0)

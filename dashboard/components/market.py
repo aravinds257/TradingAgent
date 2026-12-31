@@ -8,7 +8,7 @@ from pathlib import Path
 import streamlit as st
 
 from src.core.config import Settings
-from src.core.markets import ALL_MARKETS, market_db_path, market_settings
+from src.core.markets import MARKETS, market_db_path, market_settings
 
 
 @dataclass
@@ -22,16 +22,16 @@ class MarketContext:
 
 def select_market() -> MarketContext:
     """Render the market picker in the sidebar and persist across page switches & refreshes."""
-    keys = list(ALL_MARKETS)
+    keys = list(MARKETS)
     labels = {k: market_settings(k).general.market_name for k in keys}
 
     # Resolve persisted selection: URL query param (survives refresh) -> session_state -> default
     param = st.query_params.get("market")
     if isinstance(param, list):
         param = param[0] if param else None
-    if param in ALL_MARKETS:
+    if param in MARKETS:
         current = param
-    elif st.session_state.get("selected_market") in ALL_MARKETS:
+    elif st.session_state.get("selected_market") in MARKETS:
         current = st.session_state["selected_market"]
     else:
         current = keys[0]

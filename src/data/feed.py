@@ -85,6 +85,7 @@ class BinanceWebSocketFeed:
                 close=float(kline["c"]),
                 volume=float(kline["v"]),
                 is_closed=kline["x"],  # True when candle is complete
+                timeframe=self.timeframe,
             )
 
             await self.event_bus.publish("bar", bar)
@@ -140,6 +141,7 @@ class PollingFeed:
                             timestamp=datetime.fromtimestamp(ts / 1000, tz=timezone.utc),
                             open=c[1], high=c[2], low=c[3],
                             close=c[4], volume=c[5], is_closed=True,
+                            timeframe=self.timeframe,
                         )
                         await self.event_bus.publish("bar", bar)
                         self._last_timestamps[symbol] = ts

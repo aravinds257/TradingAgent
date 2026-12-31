@@ -54,9 +54,6 @@ def test_seconds_until_next_close_with_buffer():
     ("config/markets/us_stocks.yaml", "America/New_York", "09:30", "16:00"),
     ("config/markets/india_stocks.yaml", "Asia/Kolkata", "09:15", "15:30"),
     ("config/markets/uk_stocks.yaml", "Europe/London", "08:00", "16:30"),
-    ("config/short_term/us_short.yaml", "America/New_York", "09:30", "16:00"),
-    ("config/short_term/india_short.yaml", "Asia/Kolkata", "09:15", "15:30"),
-    ("config/short_term/uk_short.yaml", "Europe/London", "08:00", "16:30"),
 ])
 def test_stock_configs_have_exchange_hours(cfg, tz, op, cl):
     df = load_settings(ROOT / cfg).data_feed

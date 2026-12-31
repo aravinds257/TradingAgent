@@ -64,11 +64,30 @@ strategies:
     key: 2.0
     atr_period: 10
 
-  chandelier_exit:           # Chandelier Exit: highest-high minus 3x ATR trailing stop
+  chandelier_exit:           # Long-term (1d): Chandelier Exit trailing stop
     enabled: true
-    capital_pct: 1.0
+    capital_pct: 0.50
+    timeframe: 1d
     period: 22
     multiplier: 3.0
+
+  ut_bot_adx_ls:             # Short-term swing (1h, L/S): UT Bot Alerts + ADX > 20
+    enabled: true
+    capital_pct: 0.25
+    timeframe: 1h
+    key: 2.0
+    atr_period: 10
+    adx_period: 14
+    adx_min: 20.0
+
+  supertrend_fast_ls:        # Intraday (15m, L/S): fast Supertrend(7, 2.5) + ADX > 20
+    enabled: true
+    capital_pct: 0.25
+    timeframe: 15m
+    st_period: 7
+    st_multiplier: 2.5
+    adx_period: 14
+    adx_min: 20.0
 
   supertrend_regime:
     enabled: false

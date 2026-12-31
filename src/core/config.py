@@ -59,6 +59,7 @@ class StrategyParams(BaseModel):
     """Generic strategy parameters — each strategy reads its own keys."""
     enabled: bool = True
     capital_pct: float = 0.167
+    timeframe: str | None = None   # Optional override; defaults to data_feed.timeframe
     # All other params stored as extra fields
     model_config = {"extra": "allow"}
 

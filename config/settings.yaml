@@ -26,14 +26,33 @@ data_feed:
 
 strategies:
   # TradingView-style strategies (see scripts/compare_tv_indicators.py for backtests)
-  macd_ema200:               # MACD crosses up below zero while price > EMA200; exit on cross down
+  macd_ema200:               # Long-term (4h): MACD crosses up below zero while price > EMA200
     enabled: true
-    capital_pct: 1.0
+    capital_pct: 0.50
+    timeframe: 4h
     fast: 12
     slow: 26
     signal: 9
     trend_ema: 200
     atr_stop_multiplier: 3.0 # protective stop / position sizing
+
+  ut_bot_adx_ls:             # Short-term swing (1h, L/S): UT Bot Alerts + ADX > 20
+    enabled: true
+    capital_pct: 0.25
+    timeframe: 1h
+    key: 2.0
+    atr_period: 10
+    adx_period: 14
+    adx_min: 20.0
+
+  supertrend_fast_ls:        # Intraday (15m, L/S): fast Supertrend(7, 2.5) + ADX > 20
+    enabled: true
+    capital_pct: 0.25
+    timeframe: 15m
+    st_period: 7
+    st_multiplier: 2.5
+    adx_period: 14
+    adx_min: 20.0
 
   ut_bot:                    # UT Bot Alerts: ATR trailing stop
     enabled: false
