@@ -34,7 +34,12 @@ class Supervisor:
         self.db = Database(self.settings.general.db_path)
         if self.settings.exchange.name == "yahoo":
             from src.data.yahoo import YahooMarketData
-            self.execution = YahooMarketData(self.settings.exchange)
+            self.execution = YahooMarketData(
+                self.settings.exchange,
+                market_tz=self.settings.data_feed.market_tz,
+                market_close=self.settings.data_feed.market_close,
+                close_buffer_min=self.settings.data_feed.close_buffer_min,
+            )
         else:
             self.execution = ExecutionEngine(self.settings.exchange)
         self.portfolio = PortfolioManager(
@@ -186,9 +191,17 @@ class Supervisor:
         tf = self.settings.data_feed.timeframe
         poll = self.settings.data_feed.poll_interval_sec
 
+        df_cfg = self.settings.data_feed
         if self.settings.exchange.name == "yahoo":
-            feed = PollingFeed(self.execution, symbols, tf, self.event_bus,
-                               poll_interval=poll, last_timestamps=self._last_bar_ts)
+            feed = PollingFeed(
+                self.execution, symbols, tf, self.event_bus,
+                poll_interval=poll,
+                last_timestamps=self._last_bar_ts,
+                market_tz=df_cfg.market_tz,
+                market_open=df_cfg.market_open,
+                market_close=df_cfg.market_close,
+                close_buffer_min=df_cfg.close_buffer_min,
+            )
             await feed.start()
             return
 

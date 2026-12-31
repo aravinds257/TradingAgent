@@ -41,7 +41,11 @@ exchange:
 data_feed:
   timeframe: 1d               # Daily bars
   warmup_bars: 300            # > 200 for the SMA200 regime filter
-  poll_interval_sec: 900      # Check for new completed bars every 15 min
+  poll_interval_sec: 900      # Fallback poll interval
+  market_tz: America/New_York
+  market_open: "09:30"
+  market_close: "16:00"
+  close_buffer_min: 5         # Wait 5 min after NYSE/NASDAQ close for Yahoo to finalize bar
 
 strategies:
   # TradingView-style strategies (see scripts/compare_tv_indicators.py for backtests)

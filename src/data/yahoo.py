@@ -29,8 +29,14 @@ _INTERVALS: dict[str, tuple[str, timedelta, float]] = {
 class YahooMarketData:
     """Market data from Yahoo Finance plus a simulated (paper) broker."""
 
-    def __init__(self, config: ExchangeConfig):
+    def __init__(self, config: ExchangeConfig,
+                 market_tz: str | None = None,
+                 market_close: str | None = None,
+                 close_buffer_min: int = 5):
         self.config = config
+        self.market_tz = market_tz
+        self.market_close = market_close
+        self.close_buffer_min = close_buffer_min
         self._sem = asyncio.Semaphore(4)  # be gentle with Yahoo
 
     async def connect(self) -> None:
@@ -42,7 +48,12 @@ class YahooMarketData:
 
     # ------------------------------------------------------------------ data
     @staticmethod
-    def _download(symbol: str, timeframe: str, limit: int) -> list[list]:
+    def _download(symbol: str, timeframe: str, limit: int,
+                  market_tz: str | None = None,
+                  market_close: str | None = None,
+                  close_buffer_min: int = 5) -> list[list]:
+        from zoneinfo import ZoneInfo
+
         import yfinance as yf
 
         if timeframe not in _INTERVALS:
@@ -68,12 +79,23 @@ class YahooMarketData:
             return []
 
         now = pd.Timestamp.now(tz="UTC")
+        tz = ZoneInfo(market_tz) if market_tz else None
+        close_hh, close_mm = (map(int, market_close.split(":")) if market_close else (0, 0))
         rows: list[list] = []
         for ts, r in df.iterrows():
             ts = pd.Timestamp(ts)
             if ts.tzinfo is None:
                 ts = ts.tz_localize("UTC")
-            if ts + bar_len > now:
+            if interval == "1d" and tz is not None and market_close:
+                local_date = ts.tz_convert(tz).date()
+                done_at = pd.Timestamp(
+                    datetime(local_date.year, local_date.month, local_date.day,
+                             close_hh, close_mm, tzinfo=tz)
+                    + timedelta(minutes=close_buffer_min)
+                ).tz_convert("UTC")
+                if done_at > now:
+                    continue  # today's session hasn't closed yet
+            elif ts + bar_len > now:
                 continue  # bar still forming -> skip (only completed bars)
             if pd.isna(r["Close"]):
                 continue
@@ -88,7 +110,10 @@ class YahooMarketData:
         """Completed OHLCV bars in ccxt format: [ms, open, high, low, close, volume]."""
         async with self._sem:
             try:
-                return await asyncio.to_thread(self._download, symbol, timeframe, limit)
+                return await asyncio.to_thread(
+                    self._download, symbol, timeframe, limit,
+                    self.market_tz, self.market_close, self.close_buffer_min,
+                )
             except Exception as e:
                 logger.error("ohlcv_fetch_failed", symbol=symbol, error=str(e))
                 return []

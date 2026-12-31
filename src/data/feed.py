@@ -107,7 +107,11 @@ class PollingFeed:
 
     def __init__(self, execution_engine, symbols: list[str],
                  timeframe: str, event_bus: EventBus, poll_interval: int = 60,
-                 last_timestamps: dict[str, int] | None = None):
+                 last_timestamps: dict[str, int] | None = None,
+                 market_tz: str | None = None,
+                 market_open: str | None = None,
+                 market_close: str | None = None,
+                 close_buffer_min: int = 5):
         self.execution_engine = execution_engine
         self.symbols = symbols
         self.timeframe = timeframe
@@ -116,30 +120,74 @@ class PollingFeed:
         self._running = False
         # Seed with warmup timestamps so already-processed bars aren't re-published
         self._last_timestamps: dict[str, int] = dict(last_timestamps or {})
+        self.market_tz = market_tz
+        self.market_open = market_open
+        self.market_close = market_close
+        self.close_buffer_min = close_buffer_min
+
+    async def _poll_once(self) -> None:
+        for symbol in self.symbols:
+            try:
+                candles = await self.execution_engine.fetch_ohlcv(
+                    symbol, self.timeframe, limit=5
+                )
+                for c in candles:
+                    ts = c[0]
+                    last_ts = self._last_timestamps.get(symbol, 0)
+                    if ts > last_ts:
+                        bar = Bar(
+                            symbol=symbol,
+                            timestamp=datetime.fromtimestamp(ts / 1000, tz=timezone.utc),
+                            open=c[1], high=c[2], low=c[3],
+                            close=c[4], volume=c[5], is_closed=True,
+                        )
+                        await self.event_bus.publish("bar", bar)
+                        self._last_timestamps[symbol] = ts
+            except Exception as e:
+                logger.error("polling_error", symbol=symbol, error=str(e))
 
     async def start(self) -> None:
+        from src.data.market_hours import (
+            is_market_open,
+            seconds_until_next_close,
+            seconds_until_next_open,
+        )
+
         self._running = True
-        logger.info("polling_feed_started", symbols=self.symbols, interval=self.poll_interval)
+        has_hours = bool(self.market_tz and self.market_open and self.market_close)
+        logger.info(
+            "polling_feed_started",
+            symbols=self.symbols,
+            timeframe=self.timeframe,
+            interval=self.poll_interval,
+            market_tz=self.market_tz,
+            open=self.market_open,
+            close=self.market_close,
+        )
+
         while self._running:
-            for symbol in self.symbols:
-                try:
-                    candles = await self.execution_engine.fetch_ohlcv(
-                        symbol, self.timeframe, limit=5
-                    )
-                    for c in candles:
-                        ts = c[0]
-                        last_ts = self._last_timestamps.get(symbol, 0)
-                        if ts > last_ts:
-                            bar = Bar(
-                                symbol=symbol,
-                                timestamp=datetime.fromtimestamp(ts / 1000, tz=timezone.utc),
-                                open=c[1], high=c[2], low=c[3],
-                                close=c[4], volume=c[5], is_closed=True,
-                            )
-                            await self.event_bus.publish("bar", bar)
-                            self._last_timestamps[symbol] = ts
-                except Exception as e:
-                    logger.error("polling_error", symbol=symbol, error=str(e))
+            if has_hours and self.timeframe == "1d":
+                # Daily bars: sleep until exchange close + buffer, then poll once
+                wait_s = seconds_until_next_close(
+                    self.market_tz, self.market_close, self.close_buffer_min
+                )
+                logger.info("waiting_for_market_close", tz=self.market_tz,
+                            close=self.market_close, sleep_min=round(wait_s / 60, 1))
+                await asyncio.sleep(wait_s)
+                if not self._running:
+                    break
+                await self._poll_once()
+                continue
+
+            if has_hours and not is_market_open(self.market_tz, self.market_open, self.market_close):
+                # Intraday bars: exchange closed -> sleep until next open
+                wait_s = seconds_until_next_open(self.market_tz, self.market_open)
+                logger.info("market_closed_sleeping", tz=self.market_tz,
+                            open=self.market_open, sleep_min=round(wait_s / 60, 1))
+                await asyncio.sleep(wait_s)
+                continue
+
+            await self._poll_once()
             await asyncio.sleep(self.poll_interval)
 
     async def stop(self) -> None:

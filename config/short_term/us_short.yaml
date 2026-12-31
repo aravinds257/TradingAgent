@@ -42,6 +42,10 @@ data_feed:
   timeframe: 1h
   warmup_bars: 200
   poll_interval_sec: 900
+  market_tz: America/New_York
+  market_open: "09:30"
+  market_close: "16:00"
+  close_buffer_min: 5
 
 strategies:
   supertrend_fast_ls:

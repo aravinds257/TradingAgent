@@ -23,6 +23,10 @@ class DataFeedConfig(BaseModel):
     timeframe: str = "1h"
     warmup_bars: int = 200
     poll_interval_sec: int = 60    # used by the polling feed (always used for yahoo)
+    market_tz: str | None = None   # IANA timezone, e.g. "America/New_York" (None = 24/7)
+    market_open: str | None = None  # local HH:MM, e.g. "09:30"
+    market_close: str | None = None  # local HH:MM, e.g. "16:00"
+    close_buffer_min: int = 5      # minutes after close before fetching the completed daily bar
 
 
 class RiskConfig(BaseModel):
