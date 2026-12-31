@@ -3,7 +3,7 @@
 general:
   market_name: Crypto Short-Term (L/S)
   mode: paper
-  initial_capital: 200.0
+  initial_capital: 1250.0     # ~£1,000 equivalent
   base_currency: USDT
   currency_symbol: "$"
   allow_fractional: true

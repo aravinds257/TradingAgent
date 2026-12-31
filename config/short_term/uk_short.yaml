@@ -3,7 +3,7 @@
 general:
   market_name: UK Short-Term (L/S)
   mode: paper
-  initial_capital: 10000.0
+  initial_capital: 1000.0
   base_currency: GBP
   currency_symbol: "£"
   allow_fractional: true

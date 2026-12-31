@@ -3,7 +3,7 @@
 general:
   market_name: UK Stocks
   mode: paper
-  initial_capital: 10000.0
+  initial_capital: 1000.0
   base_currency: GBP
   currency_symbol: "£"
   allow_fractional: true      # Many UK brokers (e.g. Trading 212, IBKR) support fractional shares

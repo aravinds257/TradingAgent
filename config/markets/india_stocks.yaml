@@ -2,7 +2,7 @@
 general:
   market_name: India Stocks
   mode: paper
-  initial_capital: 1000000.0  # INR 10 lakh
+  initial_capital: 105000.0   # ~£1,000 equivalent
   base_currency: INR
   currency_symbol: "₹"
   allow_fractional: false     # NSE trades whole shares only

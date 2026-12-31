@@ -3,7 +3,7 @@
 general:
   market_name: US Short-Term (L/S)
   mode: paper
-  initial_capital: 10000.0
+  initial_capital: 1250.0     # ~£1,000 equivalent
   base_currency: USD
   currency_symbol: "$"
   allow_fractional: true

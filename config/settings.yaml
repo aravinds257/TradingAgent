@@ -1,6 +1,6 @@
 general:
   mode: paper                # paper | live
-  initial_capital: 200.0
+  initial_capital: 1250.0    # ~£1,000 equivalent
   base_currency: USDT
   log_level: INFO
   data_dir: data
